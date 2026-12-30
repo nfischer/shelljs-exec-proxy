@@ -235,6 +235,104 @@ describe('proxy', function describeproxy() {
     });
   });
 
+  describe('options and callbacks', () => {
+    it('forwards trailing options without passing them as command args', () => {
+      const prevSilent = shell.config.silent;
+      shell.config.silent = false;
+      try {
+        const ret = shell.__native.node(
+          '-e',
+          'console.log(JSON.stringify(process.argv.slice(1)))',
+          'arg1',
+          { silent: true },
+        );
+        ret.code.should.equal(0);
+        JSON.parse(ret.stdout).should.deepEqual(['arg1']);
+      } finally {
+        shell.config.silent = prevSilent;
+      }
+    });
+
+    it('supports null-prototype options objects', () => {
+      const opts = Object.create(null);
+      opts.silent = true;
+      const ret = shell.git.status(opts);
+      ret.code.should.equal(0);
+      ret.stderr.should.equal('');
+    });
+
+    it('forwards trailing callback asynchronously', (done) => {
+      shell.__native.node(
+        '-e',
+        'console.log("cb-ok")',
+        (code, stdout, stderr) => {
+          code.should.equal(0);
+          stdout.trim().should.equal('cb-ok');
+          stderr.should.equal('');
+          done();
+        },
+      );
+    });
+
+    it('forwards both trailing options and callback', (done) => {
+      shell.__native.node(
+        '-e',
+        'console.log(JSON.stringify(process.argv.slice(1)))',
+        'hello',
+        { silent: true },
+        (code, stdout, stderr) => {
+          code.should.equal(0);
+          JSON.parse(stdout).should.deepEqual(['hello']);
+          stderr.should.equal('');
+          done();
+        },
+      );
+    });
+
+    it('forwards non-zero exit codes to callbacks', (done) => {
+      shell.__native.node(
+        '-e',
+        'console.error("cb-err"); process.exit(3)',
+        { silent: true },
+        (code, stdout, stderr) => {
+          code.should.equal(3);
+          stdout.should.equal('');
+          stderr.trim().should.equal('cb-err');
+          done();
+        },
+      );
+    });
+
+    it('keeps ShellString arguments as command args', () => {
+      const ret = shell.__native.node(
+        '-e',
+        'console.log(JSON.stringify(process.argv.slice(1)))',
+        shell.ShellString('val1'),
+      );
+      ret.code.should.equal(0);
+      JSON.parse(ret.stdout).should.deepEqual(['val1']);
+
+      const retWithOpts = shell.__native.node(
+        '-e',
+        'console.log(JSON.stringify(process.argv.slice(1)))',
+        shell.ShellString('val2'),
+        { silent: true },
+      );
+      retWithOpts.code.should.equal(0);
+      JSON.parse(retWithOpts.stdout).should.deepEqual(['val2']);
+    });
+
+    it('throws TypeError when a function is not the last argument', () => {
+      assert.throws(() => {
+        shell.__native.node('-e', 'process.exit(0)', () => {}, { silent: true });
+      }, TypeError);
+
+      assert.throws(() => {
+        shell.__native.node(() => {}, '-e', 'process.exit(0)');
+      }, TypeError);
+    });
+  });
+
   describe('security', () => {
     it('handles unsafe filenames', (done) => {
       if (!unix()) {

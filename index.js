@@ -1,15 +1,34 @@
 const origShell = require('shelljs');
 const { cmdArrayAttr } = require('./common');
 
+const isPlainObject = (val) => {
+  if (typeof val !== 'object' || val === null) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
+};
+
 const proxyifyCmd = (t, ...cmdStart) => {
   // Create the target (or use the one passed in)
   t = t || function _t(...args) {
+    const cmdArgs = args.slice();
+    const execArgs = [];
+    if (cmdArgs.length > 0 && typeof cmdArgs[cmdArgs.length - 1] === 'function') {
+      execArgs.unshift(cmdArgs.pop());
+    }
+    if (cmdArgs.length > 0 && isPlainObject(cmdArgs[cmdArgs.length - 1])) {
+      execArgs.unshift(cmdArgs.pop());
+    }
+    if (cmdArgs.some((arg) => typeof arg === 'function')) {
+      throw new TypeError('Callback must be the last argument');
+    }
     // Wrap all the arguments in quotes
     const newArgs = cmdStart
-      .concat(args)
+      .concat(cmdArgs)
       .map((x) => JSON.stringify(x));
     // Run this command in the shell
-    return origShell.exec.call(this.stdout, newArgs.join(' '));
+    return origShell.exec.call(this.stdout, newArgs.join(' '), ...execArgs);
   };
   // Store the list of commands, in case we have a subcommand chain
   t[cmdArrayAttr] = cmdStart;
