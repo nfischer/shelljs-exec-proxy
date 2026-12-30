@@ -34,6 +34,28 @@ shell.git.commit('-am', 'Fixed issue #1');
 shell.git.push('origin', 'main');
 ```
 
+## Passing options and callbacks
+
+Trailing `options` (a plain object) and/or `callback` (a function) arguments are
+forwarded directly to `shell.exec()`:
+
+```javascript
+shell.git.status({ silent: true });
+shell.git.status((code, stdout, stderr) => {
+  console.log({ code, stdout, stderr });
+});
+shell.git.status({ silent: true }, (code, stdout, stderr) => {
+  console.log({ code, stdout, stderr });
+});
+```
+
+Arguments must appear in the order `(...commandArgs, options?, callback?)`.
+Passing a callback executes the command asynchronously, matching `shell.exec()`.
+Only plain objects (`Object.prototype` or `null` prototype) in trailing position
+are treated as `options`; `ShellString` instances and other non-plain values
+continue to be passed as command arguments. Passing a function before `options`
+or in an earlier argument position throws a `TypeError`.
+
 ## Security improvements
 
 Current versions of ShellJS export the `.exec()` method, which if not used
